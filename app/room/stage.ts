@@ -5,14 +5,17 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js"
 import { home, roomControls } from "./controls"
+import { eggMaterial } from "./egg"
 import { furniture } from "./furniture"
 import { destinations, places, type Place } from "./places"
 
 type Hit = Place | "window" | "agent"
+export type Reaction = "hungry" | "happy" | "upset"
 type Options = {
   canvas: HTMLCanvasElement
   frame: HTMLElement
-  select: (place: Hit) => void
+  select: (place: Place | "window") => void
+  onGreet: (reaction: Reaction) => void
   welcome: HTMLElement | null
   onZoom: (percent: number, canReset: boolean) => void
   signal: AbortSignal
@@ -43,7 +46,7 @@ const vertexShader = `
   }
 `
 
-export async function createStage({ canvas, frame, welcome, select, onZoom, signal }: Options) {
+export async function createStage({ canvas, frame, welcome, select, onGreet, onZoom, signal }: Options) {
   const context = canvas.getContext("webgl2", { antialias: true, alpha: true })
   if (!context) throw new Error("WebGL unavailable")
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)")
@@ -110,7 +113,8 @@ export async function createStage({ canvas, frame, welcome, select, onZoom, sign
   shadow.position.set(.075, -.4, .01)
   scene.add(shadow)
 
-  const { pan, egg, plate, head, eyes, assemble, gesture, lift } = furniture(model.scene, shadow)
+  const { pan, egg, plate, head, eyes, assemble, gesture, setUpset, lift, dispose } = furniture(model.scene, shadow)
+  const { heat, material: eggSurface } = eggMaterial(egg, atlas)
   const inPan = egg.position.clone()
   const onPlate = new Vector3(1.43, 1.017, .63)
   function buildRoom(t: number) {
@@ -130,7 +134,7 @@ export async function createStage({ canvas, frame, welcome, select, onZoom, sign
   let width = 0, height = 0, scale = 1, center = 0
   let place: Place | null = null
   let raf = 0
-  let flip: { start: number; landed: () => void } | undefined
+  let flip: { start: number; from: number; to: number; landed: () => void } | undefined
   let nod = preview ? performance.now() : 0
   let blink = 0
   let hovered: Hit | undefined
@@ -295,6 +299,7 @@ export async function createStage({ canvas, frame, welcome, select, onZoom, sign
       egg.position.y = inPan.y + .66 * lift + .086 * Math.abs(flick)
       egg.position.z = inPan.z + .10 * lift
       egg.rotation.z = Math.PI * 2 * air
+      heat.value = lerp(flip.from, flip.to, MathUtils.smoothstep(t, .55, .86))
       if (t === 1) {
         flip.landed()
         flip = undefined
@@ -328,7 +333,11 @@ export async function createStage({ canvas, frame, welcome, select, onZoom, sign
     glide = undefined
     highlight()
     if (plate.visible) {
-      if (to === "kitchen") plate.visible = false
+      if (to === "kitchen") {
+        plate.visible = false
+        heat.value = 0
+        setUpset(false)
+      }
       egg.position.copy(plate.visible ? onPlate : inPan)
       egg.scale.setScalar(plate.visible ? .65 : 1)
       plate.scale.setScalar(1)
@@ -341,7 +350,9 @@ export async function createStage({ canvas, frame, welcome, select, onZoom, sign
   }
   function greet() {
     nod = performance.now()
-    select("agent")
+    const upset = plate.visible && heat.value === 1
+    setUpset(upset)
+    onGreet(upset ? "upset" : plate.visible ? "happy" : "hungry")
     schedule()
   }
   const ray = new Raycaster()
@@ -398,6 +409,8 @@ export async function createStage({ canvas, frame, welcome, select, onZoom, sign
     observer.disconnect()
     scene.traverse(node => { if (node instanceof Mesh) node.geometry.dispose() })
     shadow.material.dispose()
+    eggSurface.dispose()
+    dispose()
     base?.dispose()
     empty?.dispose()
     atlas.dispose()
@@ -417,9 +430,9 @@ export async function createStage({ canvas, frame, welcome, select, onZoom, sign
       if (welcome) observer.unobserve(welcome)
       go(null, undefined, "enter")
     },
-    flip(landed: () => void) {
+    flip(to: number, landed: () => void) {
       if (flip) return
-      flip = { start: performance.now(), landed }
+      flip = { start: performance.now(), from: heat.value, to, landed }
       schedule()
     },
     serve() { reset(); go(null, greet, "serve") },

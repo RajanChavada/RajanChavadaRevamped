@@ -255,7 +255,7 @@
   .room[data-zoomed=true] .guide { bottom: calc(4dvh + 55px); left: 50%; translate: -50%; right: auto; }
   .room[data-zoomed=true] .map { left: 50%; top: calc(50% + 45dvh); translate: -50% -100%; transform: none; }
 }
-.agent, .bubble { left: var(--agent-x); top: var(--agent-y); }
+.agent, .bubble { left: var(--agent-x, 56%); top: var(--agent-y, 61%); }
 .agent {
   translate: -50% -50%;
   width: clamp(34px, 6%, 72px);
@@ -274,6 +274,8 @@
   animation: power .2s;
 }
 .bubble::after { content: ""; position: absolute; top: 99%; left: 45%; border: 7px solid transparent; border-top-color: #fffafa; }
+.bubble[data-reaction=upset] { background: #ffe1cd; color: #922d13; font-weight: 600; }
+.bubble[data-reaction=upset]::after { border-top-color: #ffe1cd; }
 
 .overlay {
   --ink: #242423;
@@ -366,12 +368,51 @@
   font-size: 20px;
 }
 .cook output:not(:empty) { color: #1350be; padding-right: 22px; font: 700 26px/1 var(--font-caveat), cursive; }
+.cook output small { display: block; text-align: center; font: 600 12px/1.2 var(--font-inter-tight), sans-serif; color: #a3480b; }
+.kitchen[data-burnt=true] .cook :is(output, small) { color: #a62b14; }
 .cook button { padding: 12px 26px; border-radius: inherit; }
 .kitchen :is(button, a):hover { color: #1350be; }
 .cook .serve { background: #12479c; color: white; margin: 4px; padding-block: 9px; }
 .cook .serve:hover { background: #063676; color: white; }
 .cook .serve:disabled { opacity: .6; }
 .pan { position: absolute; left: 50%; top: 53%; translate: -50% -50%; width: min(58vw, 46dvh); aspect-ratio: 1.4; border-radius: 50%; }
+.steam {
+  position: absolute;
+  width: 100%;
+  top: 50%;
+  left: 0;
+  translate: 0 -90%;
+  overflow: visible;
+  pointer-events: none;
+}
+.steam path { stroke: #fff8df; stroke-width: 2.6; stroke-linecap: round; opacity: .58; }
+.steam circle { fill: #ffda86; }
+.kitchen[data-burnt=true] .steam path { stroke: #a19995; stroke-width: 5; }
+@media (prefers-reduced-motion: no-preference) {
+  .steam { transition: opacity .17s; }
+  .steam[data-tossing=true] { opacity: 0; }
+  .steam path { animation: wisp 1.9s ease-out infinite; }
+  .steam circle { animation: pop .8s ease-out infinite; }
+  .steam :nth-child(2) { animation-delay: -.65s; }
+  .steam :nth-child(3) { animation-delay: -1.25s; }
+  .steam :nth-child(5) { animation-delay: -.28s; }
+  .steam :nth-child(6) { animation-delay: -.54s; }
+  .bubble[data-reaction=upset] { animation: protest .45s ease-out; }
+}
+@keyframes wisp {
+  0% { opacity: 0; transform: translateY(8%); }
+  30% { opacity: .68; }
+  100% { opacity: 0; transform: translate(3%, -22%); }
+}
+@keyframes pop {
+  0%, 60%, 100% { opacity: 0; }
+  12% { opacity: 1; }
+  60%, 100% { transform: translateY(-15%); }
+}
+@keyframes protest {
+  0%, 50% { transform: rotate(-5deg); }
+  25%, 75% { transform: rotate(5deg); }
+}
 
 @media (max-width: 519px), (max-width: 860px) and (min-height: 550px) {
   .pan { top: 62%; }

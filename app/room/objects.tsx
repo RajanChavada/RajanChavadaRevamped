@@ -140,16 +140,24 @@ export function Computer({ inspector }: { inspector?: Inspector }) {
   )
 }
 
-export function Cooking({ children }: { children?: ReactNode }) {
-  const [flips, setFlips] = useState(0)
+type EggGame = {
+  flips: number
+  cooking?: "Sizzling" | "Burnt!"
+  toss: () => void
+  serve: () => void
+}
+
+export function Cooking({ children, egg }: { children?: ReactNode; egg?: EggGame }) {
+  const [count, setCount] = useState(0)
+  const flips = egg?.flips ?? count
 
   return (
     <Dialog.Content className={styles.recipe}>
       <Close />
       <div className={styles.invitation}>
         <div className={styles.toss}>
-          <button onClick={() => setFlips(count => count + 1)}>
-            <span className={styles.skillet} key={flips} data-toss={flips > 0} aria-hidden />
+          <button onClick={egg?.toss ?? (() => setCount(value => value + 1))}>
+            <span className={styles.skillet} key={flips} data-toss={flips > 0} data-cooking={egg?.cooking} aria-hidden />
             <span className={styles.prompt}>
               Flip the egg
               <svg aria-hidden viewBox="0 0 80 42" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -157,7 +165,11 @@ export function Cooking({ children }: { children?: ReactNode }) {
               </svg>
             </span>
           </button>
-          <output>{flips > 0 && `${flips} ${flips === 1 ? "flip" : "flips"}!`}</output>
+          <output>
+            {flips > 0 && `${flips} ${flips === 1 ? "flip" : "flips"}!`}
+            {egg?.cooking && <small>{egg.cooking}</small>}
+          </output>
+          {egg && flips > 0 && <button className={styles.serve} onClick={egg.serve}>Serve</button>}
         </div>
         <Dialog.Title>What should I cook next?</Dialog.Title>
         <Dialog.Description>{children ?? "I’d love to try a dish you make for friends."}</Dialog.Description>

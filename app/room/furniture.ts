@@ -1,4 +1,4 @@
-import { Group, MathUtils, Vector3, type Object3D } from "three"
+import { BoxGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, Vector3, type Object3D } from "three"
 import type { Place } from "./places"
 
 const { lerp, smoothstep } = MathUtils
@@ -19,6 +19,20 @@ export function furniture(root: Group, shadow: Object3D) {
   const head = pivot(1.316, 1.135, .391, "Head")
   const eyes = pivot(1.401, 1.244, .569, "Eyes")
   head.attach(eyes)
+  const normalEyes = eyes.children[0]
+  const angryEyes = new Group()
+  angryEyes.name = "Eyes"
+  angryEyes.rotation.y = .412
+  angryEyes.visible = false
+  const led = new MeshBasicMaterial({ color: 0xff5236 })
+  const bar = new BoxGeometry(.146, .051, .024)
+  for (const side of [-1, 1]) {
+    const eye = new Mesh(bar, led)
+    eye.position.x = side * .099
+    eye.rotation.z = side * .47
+    angryEyes.add(eye)
+  }
+  eyes.add(angryEyes)
   const arm = pivot(1.527, 1.008, .333, "Wave")
   const shoulder = new Vector3(Math.sin(.412), 0, Math.cos(.412))
   const lid = pivot(-2.732, 1.082, .884, "Lid")
@@ -52,8 +66,18 @@ export function furniture(root: Group, shadow: Object3D) {
     lid.setRotationFromAxisAngle(hinge, 1.76 * (1 - smoothstep(t, .61, 1)))
   }
 
+  function setUpset(upset: boolean) {
+    normalEyes.visible = !upset
+    angryEyes.visible = upset
+  }
+
   function gesture(t: number, wave: boolean) {
     const amount = Math.sin(Math.PI * t)
+    if (angryEyes.visible) {
+      head.rotation.y = -.48 * Math.sin(t * Math.PI * 6) * amount
+      head.rotation.x = .37 * amount
+      return
+    }
     head.rotation.y = (wave ? .22 : .58) * amount
     head.rotation.x = (wave ? .12 : .32) * Math.sin(t * Math.PI * 4) * amount
     const raised = smoothstep(t, 0, .23) * (1 - smoothstep(t, .77, 1))
@@ -83,5 +107,5 @@ export function furniture(root: Group, shadow: Object3D) {
     return moving
   }
 
-  return { pan, egg, plate, head, eyes, assemble, gesture, lift }
+  return { pan, egg, plate, head, eyes, assemble, gesture, setUpset, lift, dispose: () => led.dispose() }
 }

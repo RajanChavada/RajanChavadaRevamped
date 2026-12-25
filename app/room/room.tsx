@@ -15,10 +15,16 @@ import { Postcard } from "./postcard"
 import { Sound } from "./sound"
 import { useRoomAudio } from "./audio"
 import { destinations, places, type Place } from "./places"
-import type { Stage } from "./stage"
+import type { Reaction, Stage } from "./stage"
 import styles from "./room.module.css"
 
 type Visit = { place: Place; fromPostcard?: boolean; phase: "moving" | "open" | "flat" }
+
+const replies = { hungry: "One egg, please!", happy: "Thanks, chef!", upset: "You burnt my egg!" }
+
+function eggHeat(flips: number) {
+  return flips < 5 ? 0 : Math.min(1, (flips - 4) / 6)
+}
 
 const kitchenNote = (
   <>
@@ -38,7 +44,7 @@ export function Room({ initial, notebook }: { initial: Place | null; notebook: R
   const [zoom, setZoom] = useState(100)
   const reduced = useReducedMotion()
   const audio = useRoomAudio(initial)
-  const { cue } = audio
+  const { cue, sizzle } = audio
   const lightSwitch = useRef<HTMLButtonElement>(null)
   const [status, setStatus] = useState<"loading" | "ready" | "flat">("loading")
   const [visit, setVisit] = useState<Visit | null>(initial && { place: initial, phase: "moving" })
@@ -48,10 +54,17 @@ export function Room({ initial, notebook }: { initial: Place | null; notebook: R
   const [canReset, setCanReset] = useState(false)
   const [flips, setFlips] = useState(0)
   const [tossing, setTossing] = useState(false)
-  const [served, setServed] = useState(false)
-  const [greeting, setGreeting] = useState(false)
+  const [greeting, setGreeting] = useState<Reaction>()
   const here = visit?.place
   const live = status === "ready" && visit?.phase === "open"
+  const heat = eggHeat(flips)
+  const burnt = heat === 1
+  const cooking = burnt ? "Burnt!" : heat > 0 ? "Sizzling" : undefined
+  const sizzling = here === "kitchen" && (live || status === "flat") && heat > 0 && audio.mode !== "off"
+
+  useEffect(() => {
+    if (sizzling) return sizzle()
+  }, [sizzling, sizzle])
 
   function arrive() {
     if (!welcome) return
@@ -63,9 +76,13 @@ export function Room({ initial, notebook }: { initial: Place | null; notebook: R
 
   const enter = useCallback((place: Place) => {
     cue("open")
-    setGreeting(false)
-    if (place === "kitchen") setServed(false)
+    setGreeting(undefined)
     setVisit(last => ({ place, fromPostcard: last?.place === "about", phase: stage.current ? "moving" : "flat" }))
+  }, [cue])
+
+  const onGreet = useCallback((reaction: Reaction) => {
+    cue(reaction === "upset" ? "upset" : "agent")
+    setGreeting(reaction)
   }, [cue])
 
   useEffect(() => {
@@ -78,7 +95,8 @@ export function Room({ initial, notebook }: { initial: Place | null; notebook: R
       setStatus("flat")
       setZoom(100)
       setCanReset(false)
-      setGreeting(false)
+      setTossing(false)
+      setGreeting(undefined)
       setNight(false)
     }
     canvas.current!.addEventListener("webglcontextlost", fallback, { signal })
@@ -90,11 +108,11 @@ export function Room({ initial, notebook }: { initial: Place | null; notebook: R
         onZoom(percent, canReset) {
           setZoom(percent)
           setCanReset(canReset)
-          setGreeting(false)
+          setGreeting(undefined)
         },
+        onGreet,
         select(hit) {
           if (hit === "window") lightSwitch.current?.click()
-          else if (hit === "agent") { cue("agent"); setGreeting(true) }
           else enter(hit)
         },
       })
@@ -107,7 +125,7 @@ export function Room({ initial, notebook }: { initial: Place | null; notebook: R
       ctl.abort()
       stage.current = undefined
     }
-  }, [enter, cue])
+  }, [enter, onGreet])
 
   useEffect(() => {
     if (visit?.phase !== "moving" || status === "loading") return
@@ -117,18 +135,18 @@ export function Room({ initial, notebook }: { initial: Place | null; notebook: R
   }, [visit, status])
 
   const leave = useCallback((serve = false) => {
-    cue(serve ? "serve" : "close")
+    cue(serve && !burnt ? "serve" : "close")
     setVisit(null)
     if (serve) {
-      setServed(true)
       setFlips(0)
-      stage.current?.serve()
+      if (stage.current) stage.current.serve()
+      else onGreet(burnt ? "upset" : "happy")
     } else if (visit?.phase !== "flat") stage.current?.go(null)
     if (initial && (window.location.search || window.location.pathname === "/room/play")) {
       window.history.replaceState(window.history.state, "", "/")
     }
     requestAnimationFrame(() => frame.current?.parentElement?.querySelector<HTMLButtonElement>(`[data-link="${here}"]`)?.focus({ preventScroll: true }))
-  }, [here, initial, visit?.phase, cue])
+  }, [here, initial, visit?.phase, cue, burnt, onGreet])
 
   useEffect(() => {
     if (visit?.phase !== "moving") return
@@ -139,7 +157,7 @@ export function Room({ initial, notebook }: { initial: Place | null; notebook: R
 
   useEffect(() => {
     if (!greeting) return
-    const timer = setTimeout(() => setGreeting(false), 4600)
+    const timer = setTimeout(() => setGreeting(undefined), 4600)
     return () => clearTimeout(timer)
   }, [greeting])
 
@@ -161,8 +179,12 @@ export function Room({ initial, notebook }: { initial: Place | null; notebook: R
   function toss() {
     if (tossing) return
     cue("flip")
+    if (!stage.current) {
+      setFlips(value => value + 1)
+      return
+    }
     setTossing(true)
-    stage.current?.flip(() => {
+    stage.current.flip(eggHeat(flips + 1), () => {
       setFlips(value => value + 1)
       setTossing(false)
     })
@@ -234,8 +256,8 @@ export function Room({ initial, notebook }: { initial: Place | null; notebook: R
         ))}
         {status === "ready" && <button className={styles.agent} data-agent aria-label="Say hi to the agent" onClick={() => stage.current?.greet()} />}
         <div aria-live="polite">
-          {greeting && <button className={styles.bubble} onClick={() => enter("kitchen")} aria-haspopup="dialog">
-            {served ? "Thanks, chef!" : "One egg, please!"}
+          {greeting && <button className={styles.bubble} data-reaction={greeting} onClick={() => enter("kitchen")} aria-haspopup="dialog">
+            {replies[greeting]}
           </button>}
         </div>
       </div>
@@ -261,7 +283,7 @@ export function Room({ initial, notebook }: { initial: Place | null; notebook: R
             {here === "work" && <RoomBadges onFlip={() => cue("badge")} />}
             {here === "about" && <Postcard night={night} enter={enter} onFlip={() => cue("page")} />}
             {here === "kitchen" && (live ? (
-              <Dialog.Content className={styles.kitchen}>
+              <Dialog.Content className={styles.kitchen} data-burnt={burnt}>
                 <Dialog.Title className="sr-only">Rajan’s kitchen</Dialog.Title>
                 <Dialog.Close className={styles.back}><ArrowLeft size={17} /> Back to room</Dialog.Close>
                 <Dialog.Description className={styles.note} data-tossing={tossing}>
@@ -276,15 +298,27 @@ export function Room({ initial, notebook }: { initial: Place | null; notebook: R
                   </svg>
                   {kitchenNote}
                 </Dialog.Description>
-                <button aria-label="Toss the egg in the pan" tabIndex={-1} className={styles.pan} onClick={toss} />
+                <button aria-label="Toss the egg in the pan" tabIndex={-1} className={styles.pan} onClick={toss}>
+                  {heat > 0 && <svg aria-hidden className={styles.steam} data-tossing={tossing} viewBox="0 0 200 130" fill="none">
+                    <path d="M75 104c16-19-15-26-1-45" />
+                    <path d="M99 98c15-22-16-33 2-59" />
+                    <path d="M126 108c-14-18 16-28 2-47" />
+                    <circle cx="53" cy="109" r="1.5" />
+                    <circle cx="145" cy="112" r="2" />
+                    <circle cx="133" cy="100" r="1.3" />
+                  </svg>}
+                </button>
                 <div className={styles.cook}>
                   <button onClick={toss}>Flip the egg</button>
-                  <output aria-live="polite">{flips > 0 && `${flips} ${flips === 1 ? "flip" : "flips"}!`}</output>
+                  <output aria-live="polite">
+                    {flips > 0 && `${flips} ${flips === 1 ? "flip" : "flips"}!`}
+                    {cooking && <small>{cooking}</small>}
+                  </output>
                   {flips > 0 && <button className={styles.serve} disabled={tossing} onClick={() => leave(true)}>Serve</button>}
                 </div>
                 <a className={styles.recipe} href={`${links.email}?subject=A%20recipe%20to%20try`}>Send me a recipe <ArrowUpRight size={16} /></a>
               </Dialog.Content>
-            ) : <Cooking>{kitchenNote}</Cooking>)}
+            ) : <Cooking egg={{ flips, cooking, toss, serve: () => leave(true) }}>{kitchenNote}</Cooking>)}
           </Dialog.Overlay>
         </Dialog.Portal>
       </Dialog.Root>
