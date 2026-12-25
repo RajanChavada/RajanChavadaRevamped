@@ -6,6 +6,7 @@ import { getAllPosts } from "@/lib/posts"
 import { links } from "@/lib/site"
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/blog" },
   title: "Writing",
   description: "Rajan Chavada on building with AI, filing a patent at 21, and what day trading taught him.",
 }

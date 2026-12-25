@@ -7,7 +7,7 @@ import { currently, links as site } from "@/lib/site"
 import { cn } from "@/lib/utils"
 
 const links = [
-  { href: "/", label: "work" },
+  { href: "/portfolio", label: "work" },
   { href: "/about", label: "about" },
   { href: "/blog", label: "writing" },
   { href: site.resume, label: "resume" },
@@ -40,9 +40,7 @@ export function Navigation() {
           <ul className="flex items-center">
             {links.map((link) => {
               const isFile = link.href.endsWith(".pdf")
-              const isActive =
-                !isFile &&
-                (link.href === "/" ? pathname === "/" : pathname.startsWith(link.href))
+              const isActive = !isFile && pathname.startsWith(link.href)
               const className = cn(
                 "px-2 py-1 font-mono text-[12.5px] transition-colors duration-150 sm:px-2.5",
                 isActive

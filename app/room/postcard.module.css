@@ -1,0 +1,108 @@
+.postcard {
+  position: relative;
+  width: min(91vw, 830px);
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  perspective: 1600px;
+  color: #382f27;
+}
+.postcard button:focus-visible, .postcard a:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
+.paper {
+  position: relative;
+  width: 100%;
+  height: min(78dvh, 525px);
+  transform-style: preserve-3d;
+  transition: transform .6s cubic-bezier(.21,.71,.27,1);
+}
+.paper[data-photo=true] { transform: rotateY(-180deg); }
+.message, .picture {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  transition: visibility 0s .19s;
+  background: var(--grain), linear-gradient(129deg, #fffef7, #fdf3dc);
+  box-shadow: 0 3px 6px #30190235, 0 21px 46px #25130242, inset 0 0 2px #8e651c75;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.message {
+  display: grid;
+  grid-template-columns: 1.52fr 1fr;
+  gap: 5%;
+  padding: 4.8% 5.5%;
+  height: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.letter h3, .signed, .picture span { font: 600 clamp(34px, 4vw, 49px)/1.08 var(--font-caveat), cursive; color: #154ca8; }
+.letter h3 { rotate: -3deg; width: fit-content; margin-bottom: 19px; }
+.letter p { font-size: clamp(16px, 1.65vw, 18px); line-height: 1.45; margin-bottom: 14px; text-wrap: pretty; }
+.letter button, .address a { color: #104792; }
+.letter button { text-decoration: underline; text-decoration-color: #1347ab5e; text-underline-offset: 3px; }
+.letter button:hover { text-decoration-color: currentColor; }
+.signed { width: fit-content; rotate: -7deg; font-size: 38px; }
+.address {
+  border-left: 1px solid #73522844;
+  padding-left: 15%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+}
+.postmark { display: flex; align-items: center; justify-content: end; }
+.postmark img { rotate: 7deg; width: 92px; }
+.postmark span {
+  z-index: 1;
+  margin-right: -15px;
+  border: 3px double;
+  border-radius: 50%;
+  text-transform: uppercase;
+  color: #123f81ab;
+  text-align: center;
+  width: 74px;
+  aspect-ratio: 1;
+  display: grid;
+  place-content: center;
+  font: 600 12px/1.6 var(--font-jetbrains), monospace;
+  rotate: -17deg;
+}
+.portrait { rotate: 5deg; border: 5px solid #fffcf6; border-bottom-width: 14px; box-shadow: 0 3px 9px #43260536; align-self: center; }
+.address a { display: flex; align-items: center; justify-content: space-between; min-height: 41px; border-bottom: 1px solid #73522844; }
+.address a:hover { color: #a13913; }
+.paper > [aria-hidden=true] { visibility: hidden; pointer-events: none; }
+.picture { transform: rotateY(180deg); height: 100%; padding: 14px; text-align: center; display: grid; grid-template-rows: 1fr 88px; align-items: center; }
+.picture img { width: 100%; height: 100%; min-height: 0; object-fit: cover; object-position: 35% center; }
+.turn, .close {
+  display: inline-flex;
+  gap: 7px;
+  color: #2c2822;
+  background: #fffcf7;
+  align-items: center;
+  padding: 0 18px;
+  min-height: 44px;
+  border-radius: 28px;
+  box-shadow: 0 2px 9px #48220623;
+  font-size: 15px;
+  font-weight: 500;
+}
+.turn:hover, .close:hover { color: var(--pen); }
+.close { position: absolute; right: -12px; top: -15px; padding: 0 12px; z-index: 2; }
+@media (max-width: 650px) {
+  .paper { height: min(78dvh, 660px); }
+  .message { display: block; padding: 25px 22px; }
+  .postmark { position: absolute; top: 13px; right: 28px; }
+  .postmark img { width: 54px; }
+  .postmark span, .portrait { display: none; }
+  .letter h3 { font-size: min(8.4vw, 37px); margin-bottom: 24px; }
+  .address { border: none; padding: 0; margin-top: 12px; }
+  .address nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 14px; }
+  .picture img { object-position: 60% center; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .postcard { animation: welcome .45s cubic-bezier(.18,.83,.39,1.12); }
+  @keyframes welcome { from { transform: translateY(10%) rotate(-9deg) scale(.67); opacity: 0; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .paper > [aria-hidden] { transition: none; }
+}

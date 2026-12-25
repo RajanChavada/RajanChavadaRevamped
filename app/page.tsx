@@ -1,23 +1,15 @@
-import { Navigation } from "@/components/navigation"
-import { Hero } from "@/components/hero"
-import { Projects } from "@/components/projects"
-import { Experience } from "@/components/experience"
-import { OpenSource } from "@/components/open-source"
-import { Writing } from "@/components/writing"
-import { Footer } from "@/components/footer"
+import RoomPage from "./room/page"
+import { roomMetadata } from "./room/metadata"
+
+export { viewport } from "./room/page"
+
+export const metadata = roomMetadata(
+  "/",
+  "Rajan Chavada | Builder in Toronto",
+  "I build tools for coding agents, write about what I learn, and cook for fun. Explore my projects, read my notebook, or play Night Shift on the second monitor.",
+  "room",
+)
 
 export default function Home() {
-  return (
-    <main className="min-h-screen">
-      <Navigation />
-      <div id="main">
-        <Hero />
-        <Projects />
-        <Experience />
-        <OpenSource />
-        <Writing />
-      </div>
-      <Footer />
-    </main>
-  )
+  return <RoomPage searchParams={{}} />
 }

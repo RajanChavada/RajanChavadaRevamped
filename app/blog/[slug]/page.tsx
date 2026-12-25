@@ -44,6 +44,7 @@ async function getPost(slug: string): Promise<Post | null> {
   try {
     const fileContent = await fs.readFile(filePath, "utf-8")
     const { data, content: raw } = matter(fileContent)
+    if (data.draft === true) return null
     const content = raw.replace(/^\s*#\s+.+\n+/, "")
 
     const wordCount = content.split(/\s+/).length
@@ -81,10 +82,11 @@ export async function generateMetadata({ params }: BlogPostProps): Promise<Metad
   const post = await getPost(slug)
 
   if (!post) {
-    return { title: "Post not found" }
+    return { title: "Post not found", robots: { index: false } }
   }
 
   return {
+    alternates: { canonical: `/blog/${slug}` },
     title: post.frontmatter.title,
     description: post.frontmatter.description,
     openGraph: {

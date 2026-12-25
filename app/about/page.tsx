@@ -5,6 +5,7 @@ import { SectionTitle } from "@/components/section-title"
 import { links } from "@/lib/site"
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/about" },
   title: "About",
   description:
     "Rajan Chavada: CS at Western, backend at Bree (YC), previously ML infra at RBC Borealis AI. Builds developer tools on the side.",

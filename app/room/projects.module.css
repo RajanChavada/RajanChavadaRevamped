@@ -1,0 +1,36 @@
+.selected {
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  border-radius: 9px;
+  background: #eef5ff38;
+  border: 1px solid #c3f6ff8a;
+}
+.panel {
+  background: #fffefa;
+  color: #252422;
+  box-shadow: -4px 0 19px #00155648;
+  overflow: hidden;
+  position: relative;
+}
+.note {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px clamp(18px, 2.1vw, 26px) 20px;
+  scrollbar-color: #949daa transparent;
+  scrollbar-width: thin;
+  outline-offset: -3px;
+}
+.note h3 { font-size: 29px; font-weight: 600; letter-spacing: -.04em; }
+.note h4 { font-size: 18px; margin-top: 14px; font-weight: 600; letter-spacing: -.02em; }
+.note p { font-size: 16px; line-height: 1.39; margin-top: 4px; text-wrap: pretty; color: #444344; }
+.note video { width: 100%; aspect-ratio: 16/9; margin-top: 8px; border-radius: 8px; }
+.links { display: flex; gap: 6px 18px; flex-wrap: wrap; margin-top: 5px; }
+.links a { display: flex; align-items: center; gap: 4px; font-size: 15px; min-height: 34px; font-weight: 550; color: #124da9; }
+.links a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.panel .links a:focus-visible, .panel .note:focus-visible { outline-color: #0649c3; }
+@media (prefers-reduced-motion: no-preference) {
+  .note { animation: page .24s ease-out; }
+  @keyframes page { from { opacity: .15; transform: translateY(7px); } }
+}
