@@ -45,7 +45,7 @@ export function Room({ initial, notebook }: { initial: Place | null; notebook: R
   const [night, setNight] = useState(false)
   const [switching, setSwitching] = useState(false)
   const [lightError, setLightError] = useState(false)
-  const [turned, setTurned] = useState(false)
+  const [canReset, setCanReset] = useState(false)
   const [flips, setFlips] = useState(0)
   const [tossing, setTossing] = useState(false)
   const [served, setServed] = useState(false)
@@ -77,7 +77,7 @@ export function Room({ initial, notebook }: { initial: Place | null; notebook: R
       stage.current = undefined
       setStatus("flat")
       setZoom(100)
-      setTurned(false)
+      setCanReset(false)
       setGreeting(false)
       setNight(false)
     }
@@ -87,9 +87,9 @@ export function Room({ initial, notebook }: { initial: Place | null; notebook: R
       const instance = await createStage({
         canvas: canvas.current!, frame: frame.current!, signal,
         welcome: welcomeScene.current,
-        onZoom(percent, turned) {
+        onZoom(percent, canReset) {
           setZoom(percent)
-          setTurned(turned)
+          setCanReset(canReset)
           setGreeting(false)
         },
         select(hit) {
@@ -243,14 +243,14 @@ export function Room({ initial, notebook }: { initial: Place | null; notebook: R
         <span>{lightError ? "Night view couldn’t load" : zoom > 100 ? "Drag to pan" : "Drag to rotate"}</span>
         <div className={styles.zoom} role="group" aria-label="Room view">
           <button aria-label="Zoom out" disabled={zoom <= 100} onClick={() => stage.current?.zoom(1 / 1.35)}><Minus size={17} /></button>
-          <button aria-label={`Reset view, ${zoom}%`} title="Reset view (0)" onClick={() => stage.current?.reset()} disabled={!turned && zoom === 100}>
-            {(turned || zoom > 100) && <RotateCcw size={14} />}
+          <button aria-label={`Reset view, ${zoom}%`} title="Reset view (0)" onClick={() => stage.current?.reset()} disabled={!canReset}>
+            {canReset && <RotateCcw size={14} />}
             {zoom}%
           </button>
           <button aria-label="Zoom in" disabled={zoom >= 350} onClick={() => stage.current?.zoom(1.35)}><Plus size={17} /></button>
         </div>
         <span className={styles.mouse}>Scroll to zoom</span>
-        <span className={styles.touch}>Pinch to zoom</span>
+        <span className={styles.touch}>Two fingers to<br />pan or zoom</span>
       </div>}
       <Dialog.Root open={!!visit && visit.phase !== "moving"} onOpenChange={open => { if (!open) leave() }}>
         <Dialog.Portal>

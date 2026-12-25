@@ -14,7 +14,7 @@ type Options = {
   frame: HTMLElement
   select: (place: Hit) => void
   welcome: HTMLElement | null
-  onZoom: (percent: number, turned: boolean) => void
+  onZoom: (percent: number, canReset: boolean) => void
   signal: AbortSignal
 }
 
@@ -149,7 +149,9 @@ export async function createStage({ canvas, frame, welcome, select, onZoom, sign
     canvas, frame, signal,
     enabled: () => !preview && !place && !flight && canvas.parentElement?.dataset.visiting !== "true",
     change(smooth) {
-      onZoom(Math.round(orbit.factor * 100), orbit.yaw !== home.yaw || orbit.pitch !== home.pitch)
+      const shifted = orbit.x !== home.x || orbit.y !== home.y
+      const rotated = orbit.yaw !== home.yaw || orbit.pitch !== home.pitch
+      onZoom(Math.round(orbit.factor * 100), shifted || rotated || orbit.factor !== home.factor)
       highlight()
       if (smooth && !motion.matches) glide = { from: current, start: performance.now() }
       else {

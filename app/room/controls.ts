@@ -2,6 +2,7 @@ import { MathUtils } from "three"
 
 export const home = { yaw: .763, pitch: .53, factor: 1, x: 0, y: 0 }
 const { clamp } = MathUtils
+const dragThreshold = 5
 
 type Point = { clientX: number; clientY: number }
 
@@ -19,28 +20,39 @@ export function roomControls({ canvas, frame, signal, enabled, change, tap, hove
   const surface = canvas.parentElement!
   const orbit = { ...home }
   const fingers = new Map<number, PointerEvent>()
+  const minPan = window.matchMedia("(any-pointer: coarse)").matches ? .25 : 0
   let moved = false
   let previous: Point
-  let distance = 0
+  let pinch: typeof home & ReturnType<typeof pair>
 
   // Offsets are fractions of the room width so a resize keeps the same subject in view.
   function position(x: number, y: number, smooth: boolean) {
     const extra = orbit.factor - 1
-    orbit.x = clamp(x, -.46 * extra, .46 * extra)
-    orbit.y = clamp(y, -.4 * extra, .4 * extra)
+    const limitX = Math.max(minPan, .46 * extra)
+    const limitY = Math.max(minPan, .4 * extra)
+    orbit.x = clamp(x, -limitX, limitX)
+    orbit.y = clamp(y, -limitY, limitY)
     change(smooth)
   }
 
-  function zoom(by: number, point?: Point, smooth = true) {
-    if (!enabled()) return
+  function offset(point?: Point) {
+    if (!point) return { x: 0, y: 0 }
     const box = frame.getBoundingClientRect()
-    const x = point ? (point.clientX - box.left) / box.width - .5 : 0
-    const y = point ? (point.clientY - box.top - box.height / 2) / box.width : 0
-    const factor = orbit.factor * by < 1.005 ? 1 : Math.min(orbit.factor * by, 3.5)
-    const ratio = factor / orbit.factor
-    orbit.factor = factor
-    // Keep the object under the cursor or between the fingertips stationary.
-    position(x + (orbit.x - x) * ratio, y + (orbit.y - y) * ratio, smooth)
+    return {
+      x: (point.clientX - box.left) / box.width - .5,
+      y: (point.clientY - box.top - box.height / 2) / box.width,
+    }
+  }
+
+  function zoomAt(by: number, center: ReturnType<typeof offset>, smooth: boolean, start = { ...orbit, center }) {
+    const factor = start.factor * by
+    orbit.factor = factor < 1.005 ? 1 : Math.min(factor, 3.5)
+    const ratio = orbit.factor / start.factor
+    position(center.x + (start.x - start.center.x) * ratio, center.y + (start.y - start.center.y) * ratio, smooth)
+  }
+
+  function zoom(by: number, point?: Point, smooth = true) {
+    if (enabled()) zoomAt(by, offset(point), smooth)
   }
 
   function reset() {
@@ -78,6 +90,12 @@ export function roomControls({ canvas, frame, signal, enabled, change, tap, hove
   }, { signal })
 
   const span = (a: Point, b: Point) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+  function pair() {
+    const [a, b] = fingers.values()
+    const center = offset({ clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 })
+    return { center, distance: Math.max(1, span(a, b)) }
+  }
+
   surface.addEventListener("pointerdown", e => {
     if (!enabled() || e.button !== 0 || fingers.size >= 2) return
     const target = e.target as HTMLElement
@@ -85,10 +103,8 @@ export function roomControls({ canvas, frame, signal, enabled, change, tap, hove
     target.setPointerCapture(e.pointerId)
     fingers.set(e.pointerId, e)
     moved = fingers.size > 1
-    if (moved) {
-      const [a, b] = fingers.values()
-      distance = span(a, b)
-    } else previous = e
+    if (moved) pinch = { ...orbit, ...pair() }
+    else previous = e
   }, { signal })
 
   surface.addEventListener("pointermove", e => {
@@ -97,15 +113,15 @@ export function roomControls({ canvas, frame, signal, enabled, change, tap, hove
       if (e.target === canvas && e.pointerType !== "touch") hover(e)
       return
     }
-    if (!moved && span(previous, e) < 5) return
+    fingers.set(e.pointerId, e)
+    if (!moved && span(previous, e) < dragThreshold) return
     if (!moved) hover()
     moved = true
-    fingers.set(e.pointerId, e)
     if (fingers.size === 2) {
-      const [a, b] = fingers.values()
-      const next = span(a, b)
-      if (distance && next) zoom(next / distance, { clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 }, false)
-      distance = next
+      // Pointer updates arrive one finger at a time. Measuring from the start avoids drift at zoom limits.
+      const { center, distance } = pair()
+      const by = Math.abs(distance - pinch.distance) < dragThreshold ? 1 : distance / pinch.distance
+      zoomAt(by, center, false, pinch)
     } else {
       const width = frame.getBoundingClientRect().width
       const dx = (e.clientX - previous.clientX) / width, dy = (e.clientY - previous.clientY) / width
